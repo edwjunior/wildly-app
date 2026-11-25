@@ -1,0 +1,30 @@
+{
+  // Funciones de Vercel (api/) y su lógica (server/), más el dominio compartido con la app.
+  // NodeNext obliga a escribir las extensiones .js, igual que exige Node en tiempo de ejecución.
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.server.tsbuildinfo",
+    "target": "ES2023",
+    "lib": ["ES2023"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "types": ["node"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "noEmit": true
+  },
+  "include": [
+    "api",
+    "server",
+    "src/domain/**/*.ts",
+    "src/data/**/*.ts",
+    "src/lib/dates.ts",
+    "src/lib/format.ts",
+    "src/lib/id.ts"
+  ],
+  "exclude": ["**/__tests__/**", "**/*.test.ts"]
+}

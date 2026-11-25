@@ -1,0 +1,58 @@
+.group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.option {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  user-select: none;
+}
+
+.option[aria-checked='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+/* Pestañas compactas sobre fondo gris */
+.segmented {
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-md);
+  background: var(--surface2);
+}
+
+.segmented .option {
+  border: 0;
+  background: transparent;
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 13px;
+}
+
+.segmented .option[aria-checked='true'] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+
+/* Casillas iguales (puntuación 1-5) */
+.grid {
+  display: grid;
+}
+
+.grid .option {
+  padding: 9px 0;
+}
+
+/* Botones sueltos (prioridad, sí/no) */
+.pills .option {
+  padding: 7px 12px;
+}

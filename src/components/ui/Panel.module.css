@@ -1,0 +1,14 @@
+.panel {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  min-width: 0;
+}
+
+.title {
+  font-size: 16px;
+  font-weight: 600;
+}

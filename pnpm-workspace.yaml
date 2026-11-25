@@ -1,0 +1,16 @@
+# Scripts de instalación de dependencias: sólo se ejecutan los aprobados aquí.
+allowBuilds:
+  # Su script sólo comprueba versiones; no hace falta.
+  protobufjs: false
+
+# Paquetes publicados hace muy poco que se aceptan pese a minimumReleaseAge.
+minimumReleaseAgeExclude:
+  - '@types/node@26.6.10'
+  - '@types/react@19.3.3'
+  - '@vitest/mocker@5.1.2'
+  - '@vitest/spy@5.1.2'
+  - vitest@5.1.2
+
+overrides:
+  # workbox-build (vite-plugin-pwa) trae glob 11, con vulnerabilidades conocidas (GHSA-3g3m-2fjr-6pw4).
+  workbox-build>glob: ^14.0.6

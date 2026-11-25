@@ -1,0 +1,14 @@
+.app {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: max(22px, env(safe-area-inset-top)) max(var(--gutter), env(safe-area-inset-right)) 72px
+    max(var(--gutter), env(safe-area-inset-left));
+}
+
+/* En móvil la navegación va abajo: deja hueco para que no tape el contenido. */
+@media (max-width: 640px) {
+  .app {
+    padding-top: max(16px, env(safe-area-inset-top));
+    padding-bottom: calc(var(--bottom-nav-height) + 32px + env(safe-area-inset-bottom));
+  }
+}

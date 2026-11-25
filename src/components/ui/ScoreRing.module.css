@@ -1,0 +1,29 @@
+.ring {
+  flex: none;
+}
+
+.label {
+  font-family: var(--font-display);
+  font-weight: 700;
+  fill: var(--ink);
+}
+
+.track {
+  stroke: var(--line);
+}
+
+.good {
+  stroke: var(--good);
+}
+
+.warn {
+  stroke: var(--warn);
+}
+
+.bad {
+  stroke: var(--bad);
+}
+
+.neutral {
+  stroke: var(--muted);
+}

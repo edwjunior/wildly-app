@@ -1,0 +1,18 @@
+.verdict {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+
+.verdictTitle {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 18px;
+}
+
+.note {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface2);
+  font-size: 14px;
+}

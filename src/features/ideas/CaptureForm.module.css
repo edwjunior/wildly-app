@@ -1,0 +1,21 @@
+.capture {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.mic {
+  width: 48px;
+  padding: 0;
+  border-radius: var(--radius-md);
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  font-size: 16px;
+}

@@ -1,0 +1,20 @@
+.bars {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  align-items: flex-end;
+  height: 22px;
+}
+
+.bar {
+  display: block;
+  width: 9px;
+  border-radius: 2px;
+  background: var(--ink);
+  opacity: 0.78;
+}
+
+.empty {
+  background: var(--line);
+  opacity: 1;
+}

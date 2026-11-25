@@ -1,0 +1,49 @@
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 14px;
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+@media (hover: hover) {
+  .btn:hover {
+    border-color: var(--muted);
+  }
+}
+
+.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+}
+
+.ghost {
+  background: transparent;
+}
+
+.danger {
+  color: var(--bad);
+}
+
+.sm {
+  min-height: 34px;
+  padding: 5px 10px;
+  font-size: 13px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .btn {
+    transition: border-color 0.15s;
+  }
+}
