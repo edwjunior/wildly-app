@@ -9,6 +9,9 @@ interface ImportMetaEnv {
   readonly VITE_TELEGRAM_BOT_USERNAME?: string;
 }
 
+/** Commit corto del despliegue (lo inyecta vite.config.ts). */
+declare const __APP_RELEASE__: string;
+
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }

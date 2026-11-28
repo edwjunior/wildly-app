@@ -5,6 +5,7 @@ import { Field, TextInput } from '@/components/ui/Form';
 import { Panel } from '@/components/ui/Panel';
 import { calendarUrl, profileApi, type Profile } from '@/services/profile';
 import { telegramBotUsername } from '@/services/supabase';
+import { reportError } from '@/services/telemetry';
 import { useAppActions, useSettings } from '@/store/hooks';
 import { useSessionStore } from '@/store/sessionStore';
 import styles from './Settings.module.css';
@@ -23,7 +24,10 @@ export function IntegrationsPanels() {
               setProfile(p);
               setError('');
             },
-            () => setError('No se pudo cargar la configuración de tu cuenta.'),
+            (error: unknown) => {
+              reportError(error, 'profile.load');
+              setError('No se pudo cargar la configuración de tu cuenta.');
+            },
           )
         : Promise.resolve(),
     [userId],
@@ -78,7 +82,8 @@ function TelegramPanel({ userId, profile, onChange }: PanelProps) {
       setMessage(
         'Pulsa «Iniciar» en Telegram. Cuando vuelvas aquí aparecerá como conectado (el enlace caduca en 15 minutos).',
       );
-    } catch {
+    } catch (error) {
+      reportError(error, 'telegram.link');
       setMessage('No se pudo generar el enlace. Inténtalo de nuevo.');
     }
   };

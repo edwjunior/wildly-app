@@ -48,7 +48,7 @@ Requiere Node 22+ (ver `.nvmrc`). Sin hacer nada de esto, `pnpm install && pnpm 
 ### 1. Supabase
 
 1. Crea un proyecto en [supabase.com](https://supabase.com) (región Europa).
-2. **SQL Editor** → pega y ejecuta [`supabase/migrations/20261125000000_init.sql`](supabase/migrations/20261125000000_init.sql).
+2. **SQL Editor** → pega y ejecuta, en orden, los archivos de [`supabase/migrations/`](supabase/migrations/): `20261125000000_init.sql` y `20261128000000_server_logs.sql`.
 3. **Authentication → Sign In / Providers → Email**: activado. Desactiva *Confirm email* si quieres entrar sólo con el código.
 4. **Authentication → Emails → Magic Link**: cambia la plantilla para que incluya el código, p. ej. `<p>Tu código para entrar en Wildly: <b>{{ .Token }}</b></p>`. (La app usa código en lugar de enlace porque los enlaces abren Safari y no la app instalada.)
 5. **Project Settings → API Keys**: copia la *publishable key* y crea una *secret key*.
@@ -142,6 +142,59 @@ src/
 - **Lo derivado no se guarda**: puntuación, veredicto y plan semanal se calculan de ideas + ajustes, en el navegador y en el servidor.
 - **Todo dato que entra se valida** con los esquemas de `domain/schema.ts`.
 - **El servidor usa la clave secreta de Supabase sólo con un `user_id` verificado** (token de sesión, código de vinculación de Telegram o token del calendario).
+
+## Logs y monitorización
+
+### Qué se registra
+Cada petición a `/api` deja una línea resumen y los eventos importantes por el camino, todos con el mismo `requestId`:
+
+```
+INFO telegram.update {"requestId":"cdg1::abc","route":"/api/telegram","type":"voice"}
+INFO transcribe.gemini {"requestId":"cdg1::abc","userId":"…","bytes":48211,"durationMs":2140,…}
+INFO telegram.idea_created {"requestId":"cdg1::abc","source":"voice","ideaId":"…"}
+INFO request {"requestId":"cdg1::abc","method":"POST","path":"/api/telegram","status":200,"durationMs":3410}
+```
+
+| Evento | Cuándo |
+| --- | --- |
+| `request` | Una por petición: ruta, estado, duración y usuario (WARN si es 4xx, ERROR si es 5xx) |
+| `request.crashed` / `request.failed` | Error inesperado, con la pila |
+| `agent.start`, `agent.user_done`, `agent.run` | Ejecución diaria del agente: avisos por tipo, enviados y errores |
+| `ai.done`, `ai.refused`, `ai.api_error` | Llamadas a Claude: modelo, tokens y duración |
+| `transcribe.gemini`, `transcribe.done`, `transcribe.gemini_failed` | Transcripciones: formato, tamaño, tokens y duración |
+| `telegram.update`, `telegram.command`, `telegram.idea_created`, `telegram.linked`, `telegram.api_error` | Actividad del bot |
+| `calendar.served`, `calendar.unknown_token` | Lecturas del calendario |
+| `client.error` | Errores de la app en el navegador o el móvil, con pila, ruta y versión |
+| `health.degraded` | `/api/health` detecta algo mal configurado |
+
+**Privacidad:** nunca se registran el contenido de las ideas (títulos, descripciones, notas), las transcripciones, los emails ni las credenciales. `server/log.ts` los oculta aunque se cuelen por error (`[redacted]`). La query de las URLs no se registra porque el calendario lleva su token en ella.
+
+### Dónde verlos
+1. **Vercel → proyecto → Logs**: filtra por *Level* (Warning, Error), *Route* (`/api/agent`…) o *Status Code*, o busca texto: `ERROR`, `agent.run`, `client.error` o un `requestId`. Cada respuesta de `/api` lleva la cabecera `X-Request-Id` para encontrar sus líneas.
+2. **Vercel → Observability**: tasa de errores y duración de cada función.
+3. **Supabase → tabla `server_logs`**: el plan Hobby de Vercel sólo conserva **1 hora** de logs, así que los avisos, errores y eventos clave (`agent.run`, `telegram.linked`, errores del móvil de usuarios con sesión) se guardan también aquí durante **30 días** (el agente borra los antiguos). Consultas útiles en el SQL Editor:
+
+```sql
+-- Errores de los últimos 7 días
+select created_at, event, route, data->'err'->>'message' as error, request_id
+from server_logs where level = 'error' and created_at > now() - interval '7 days'
+order by created_at desc;
+
+-- Historial del agente
+select created_at, data->>'sent' as enviados, data->>'errors' as errores, data->>'durationMs' as ms
+from server_logs where event = 'agent.run' order by created_at desc limit 30;
+```
+
+4. **Desde la terminal**: `npx vercel logs --environment production --query 'level:error' --since 1h`.
+
+### Estado del servicio
+`GET /api/health` responde `{ ok: true }` sin credenciales. Con `Authorization: Bearer <CRON_SECRET>` comprueba también la base de datos y qué integraciones están configuradas, sin mostrar ningún valor:
+
+```powershell
+curl.exe -H "Authorization: Bearer TU_CRON_SECRET" https://tu-app.vercel.app/api/health
+```
+
+Para más detalle temporal, añade `LOG_LEVEL=debug` en Vercel y redespliega.
 
 ## Seguridad
 

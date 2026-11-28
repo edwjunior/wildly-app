@@ -1,4 +1,5 @@
 import { env } from './env.js';
+import { log } from './log.js';
 
 /** Cliente mínimo de la Bot API de Telegram. */
 
@@ -16,8 +17,22 @@ async function call<T>(method: string, body: Record<string, unknown>): Promise<T
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
-  const payload = (await response.json()) as { ok: boolean; result: T; description?: string };
-  if (!payload.ok) throw new Error(`Telegram ${method}: ${payload.description ?? response.status}`);
+  const payload = (await response.json().catch(() => ({ ok: false }))) as {
+    ok: boolean;
+    result: T;
+    description?: string;
+    error_code?: number;
+  };
+  if (!payload.ok) {
+    // El token del bot va en la URL: nunca se loguea la URL, sólo el método y la respuesta.
+    log.error('telegram.api_error', {
+      method,
+      status: response.status,
+      errorCode: payload.error_code ?? null,
+      reason: payload.description ?? null,
+    });
+    throw new Error(`Telegram ${method}: ${payload.description ?? response.status}`);
+  }
   return payload.result;
 }
 

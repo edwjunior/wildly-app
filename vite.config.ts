@@ -8,6 +8,10 @@ export default defineConfig({
   // integración de Supabase en Vercel (URL y clave publicable, públicas por diseño).
   // Las demás (secretas) nunca se incluyen en el JavaScript de la app.
   envPrefix: ['VITE_', 'NEXT_PUBLIC_'],
+  // Versión desplegada (commit corto), para cruzar los errores del navegador con los del servidor.
+  define: {
+    __APP_RELEASE__: JSON.stringify(process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? 'dev'),
+  },
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },

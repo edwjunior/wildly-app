@@ -5,9 +5,12 @@ import '@fontsource-variable/instrument-sans';
 import './styles/tokens.css';
 import './styles/base.css';
 import { App } from './app/App';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { initAuth } from './services/auth';
+import { installGlobalErrorHandlers } from './services/telemetry';
 import { enableCrossTabSync } from './store/appStore';
 
+installGlobalErrorHandlers();
 enableCrossTabSync();
 initAuth();
 
@@ -16,6 +19,8 @@ if (!root) throw new Error('No se encontró el elemento #root');
 
 createRoot(root).render(
   <StrictMode>
-    <App />
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
   </StrictMode>,
 );

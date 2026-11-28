@@ -4,6 +4,7 @@ import { formatSlots } from '../src/lib/format.js';
 import { todayLines } from './agent/rules.js';
 import { env } from './env.js';
 import { HttpError } from './http.js';
+import { log } from './log.js';
 import { findUserByTelegramChat, insertIdea, linkTelegramChat, loadUserData, setStillAlive } from './repo.js';
 import { adminClient } from './supabase.js';
 import {
@@ -77,8 +78,23 @@ function appLink(label = 'Abrir Wildly') {
 
 export async function handleUpdate(raw: unknown): Promise<void> {
   const update = UpdateSchema.safeParse(raw);
-  if (!update.success) return;
+  if (!update.success) {
+    log.warn('telegram.invalid_update');
+    return;
+  }
   const { message, callback_query: callback } = update.data;
+  log.info('telegram.update', {
+    type: callback
+      ? 'callback'
+      : message?.voice || message?.audio
+        ? 'voice'
+        : message?.text?.startsWith('/')
+          ? 'command'
+          : message?.text
+            ? 'text'
+            : 'other',
+    chatType: message?.chat.type ?? null,
+  });
   const db = adminClient();
 
   if (callback) {
@@ -94,7 +110,9 @@ export async function handleUpdate(raw: unknown): Promise<void> {
       return;
     }
     const alive = match[2] === '1';
+    log.set({ userId: user.id });
     await setStillAlive(db, user.id, match[1]!, alive);
+    log.info('telegram.still_alive', { ideaId: match[1], alive });
     await answerCallbackQuery(callback.id, 'Anotado');
     if (callback.message) {
       const note = alive ? '✅ Sigue viva. Puntúala cuando puedas.' : '🍂 Anotado: era pasajera.';
@@ -115,6 +133,10 @@ export async function handleUpdate(raw: unknown): Promise<void> {
     const code = text.split(/\s+/)[1];
     if (code && /^[a-f0-9]{16,128}$/i.test(code)) {
       const userId = await linkTelegramChat(db, code, chatId);
+      if (userId) {
+        log.set({ userId });
+        log.info('telegram.linked', { persist: true });
+      } else log.warn('telegram.link_rejected', { reason: 'código caducado o inexistente' });
       await sendMessage(
         chatId,
         userId
@@ -127,6 +149,7 @@ export async function handleUpdate(raw: unknown): Promise<void> {
 
   const user = await findUserByTelegramChat(db, chatId);
   if (!user) {
+    log.info('telegram.unlinked_chat');
     await sendMessage(
       chatId,
       'Este chat no está conectado a ninguna cuenta. Abre Wildly → Ajustes → Avisos por Telegram → <b>Conectar</b>.',
@@ -134,8 +157,11 @@ export async function handleUpdate(raw: unknown): Promise<void> {
     return;
   }
 
+  log.set({ userId: user.id });
+
   if (text.startsWith('/')) {
     const command = text.split(/[\s@]/)[0]?.toLowerCase();
+    log.info('telegram.command', { command });
     const data = await loadUserData(db, user.id);
     const now = zonedNow(user.timezone);
     if (command === '/hoy') {
@@ -174,7 +200,7 @@ export async function handleUpdate(raw: unknown): Promise<void> {
       const audio = await downloadFile(media.file_id, MAX_AUDIO_BYTES);
       result = await transcribeIdea(audio, media.mime_type ?? 'audio/ogg');
     } catch (error) {
-      console.error('[bot] Error transcribiendo', error);
+      log.warn('telegram.voice_failed', { durationSec: media.duration ?? null, err: error });
       await sendMessage(
         chatId,
         error instanceof HttpError
@@ -187,7 +213,12 @@ export async function handleUpdate(raw: unknown): Promise<void> {
       await sendMessage(chatId, 'No he entendido el audio. ¿Me lo repites?');
       return;
     }
-    await insertIdea(db, user.id, { title: result.title, description: result.description });
+    const idea = await insertIdea(db, user.id, { title: result.title, description: result.description });
+    log.info('telegram.idea_created', {
+      source: 'voice',
+      ideaId: idea.id,
+      durationSec: media.duration ?? null,
+    });
     await sendMessage(
       chatId,
       `💡 Guardada en tu bandeja: <b>${escapeHtml(result.title)}</b>\n${escapeHtml(result.description)}\n\n<i>${escapeHtml(
@@ -199,6 +230,7 @@ export async function handleUpdate(raw: unknown): Promise<void> {
 
   if (text) {
     const idea = await insertIdea(db, user.id, splitIdeaText(text));
+    log.info('telegram.idea_created', { source: 'text', ideaId: idea.id });
     await sendMessage(
       chatId,
       `💡 Guardada en tu bandeja: <b>${escapeHtml(idea.title)}</b>\n${appLink('Puntuarla en Wildly')}`,

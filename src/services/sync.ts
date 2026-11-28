@@ -4,6 +4,7 @@ import { parseSettings } from '@/domain/schema';
 import type { AppData, Idea, LogEntry } from '@/domain/types';
 import { useAppStore } from '@/store/appStore';
 import { setSyncStatus } from '@/store/sessionStore';
+import { reportError } from './telemetry';
 
 /**
  * Sincronización local-first con Supabase.
@@ -188,7 +189,9 @@ export function startSync(supabase: SupabaseClient, userId: string): () => void 
       if (!isEmpty(pending)) scheduleFlush();
       return true;
     } catch (error) {
-      console.error('[sync] No se pudieron enviar los cambios', error);
+      // Sin conexión es normal que falle: sólo se informa de los fallos con red.
+      if (navigator.onLine) reportError(error, 'sync.flush', { pendingIdeas: sent.ideas.length });
+      else console.warn('[sync] Sin conexión; se reintentará', error);
       setSyncStatus(navigator.onLine ? 'error' : 'offline');
       scheduleFlush(15_000);
       return false;
@@ -258,7 +261,8 @@ export function startSync(supabase: SupabaseClient, userId: string): () => void 
       if (isEmpty(pending)) setSyncStatus('synced');
       else scheduleFlush(0);
     } catch (error) {
-      console.error('[sync] No se pudieron descargar los datos', error);
+      if (navigator.onLine) reportError(error, 'sync.pull');
+      else console.warn('[sync] Sin conexión; se reintentará', error);
       setSyncStatus(navigator.onLine ? 'error' : 'offline');
     }
   }

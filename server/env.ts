@@ -16,6 +16,10 @@ export const env = {
   // Las crea la integración de Supabase en Vercel.
   supabaseUrl: () => required('SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_URL'),
   supabaseSecretKey: () => required('SUPABASE_SECRET_KEY'),
+  supabaseConfigured: () =>
+    Boolean(
+      (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL) && process.env.SUPABASE_SECRET_KEY,
+    ),
   geminiApiKey: () => required('GEMINI_API_KEY'),
   geminiModel: () => process.env.GEMINI_MODEL || 'gemini-3.8-flash',
   /** Opcional: sin clave, el agente funciona sólo con reglas. */

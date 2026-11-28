@@ -162,3 +162,11 @@ export async function recordNotifications(
     ),
   );
 }
+
+/** Borra los logs persistentes más antiguos que `days` días. Devuelve cuántos se borraron. */
+export async function pruneServerLogs(db: SupabaseClient, days: number): Promise<number> {
+  const cutoff = new Date(Date.now() - days * 864e5).toISOString();
+  const { count, error } = await db.from('server_logs').delete({ count: 'exact' }).lt('created_at', cutoff);
+  if (error) throw error;
+  return count ?? 0;
+}

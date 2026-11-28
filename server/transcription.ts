@@ -2,6 +2,7 @@ import { GoogleGenAI } from '@google/genai';
 import { z } from 'zod';
 import { env } from './env.js';
 import { HttpError } from './http.js';
+import { log } from './log.js';
 
 /**
  * Transcripción de notas de voz con la API de Gemini (capa gratuita de Google AI Studio).
@@ -53,11 +54,16 @@ const ResultSchema = z.object({
 
 export async function transcribeIdea(audio: Uint8Array, contentType: string): Promise<TranscribedIdea> {
   const mimeType = normalizeAudioMime(contentType);
-  if (!mimeType) throw new HttpError(415, 'Formato de audio no compatible.');
+  const meta = { contentType: contentType.split(';')[0], bytes: audio.byteLength, model: env.geminiModel() };
+  if (!mimeType) {
+    log.warn('transcribe.unsupported_format', meta);
+    throw new HttpError(415, 'Formato de audio no compatible.');
+  }
   if (audio.byteLength > MAX_AUDIO_BYTES) throw new HttpError(413, 'La grabación es demasiado larga.');
   if (audio.byteLength < 512) throw new HttpError(400, 'La grabación está vacía.');
 
   const ai = new GoogleGenAI({ apiKey: env.geminiApiKey() });
+  const started = Date.now();
   let text: string | undefined;
   try {
     const response = await ai.models.generateContent({
@@ -85,8 +91,15 @@ export async function transcribeIdea(audio: Uint8Array, contentType: string): Pr
       },
     });
     text = response.text;
+    log.info('transcribe.gemini', {
+      ...meta,
+      durationMs: Date.now() - started,
+      finishReason: response.candidates?.[0]?.finishReason ?? null,
+      promptTokens: response.usageMetadata?.promptTokenCount ?? null,
+      outputTokens: response.usageMetadata?.candidatesTokenCount ?? null,
+    });
   } catch (error) {
-    console.error('[transcription] Error de Gemini', error);
+    log.error('transcribe.gemini_failed', { ...meta, durationMs: Date.now() - started, err: error });
     throw new HttpError(
       502,
       'El servicio de transcripción no está disponible ahora. Inténtalo en un momento.',
@@ -97,9 +110,15 @@ export async function transcribeIdea(audio: Uint8Array, contentType: string): Pr
   try {
     parsed = JSON.parse(text ?? '');
   } catch {
+    log.error('transcribe.invalid_json', { ...meta, responseChars: text?.length ?? 0 });
     throw new HttpError(502, 'La transcripción llegó con un formato inesperado.');
   }
   const result = ResultSchema.parse(parsed);
+  log.info('transcribe.done', {
+    ...meta,
+    chars: result.transcript.length,
+    empty: !result.title.trim(),
+  });
   return {
     transcript: result.transcript.trim(),
     title: result.title.trim().slice(0, 120),

@@ -38,16 +38,33 @@ export function initAuth() {
   });
 }
 
+/** Mensajes comprensibles para los errores de Supabase Auth más habituales. */
+const AUTH_ERRORS: Record<string, string> = {
+  over_email_send_rate_limit:
+    'Se ha alcanzado el límite de correos de Supabase. Espera un rato (hasta una hora) antes de pedir otro código, o configura un SMTP propio en Supabase.',
+  over_request_rate_limit: 'Demasiados intentos seguidos. Espera un minuto y vuelve a probar.',
+  otp_expired: 'El código ha caducado o no es correcto. Pide uno nuevo.',
+  signup_disabled: 'El registro de cuentas nuevas está desactivado para este email.',
+  email_address_invalid: 'Ese email no es válido.',
+};
+
+function authError(error: { code?: string; status?: number; message: string }): Error {
+  const known = error.code ? AUTH_ERRORS[error.code] : undefined;
+  if (known) return new Error(known);
+  if (error.status === 429) return new Error(AUTH_ERRORS.over_request_rate_limit);
+  return new Error(`No se pudo completar el inicio de sesión (${error.message}).`);
+}
+
 export async function sendLoginCode(email: string) {
   if (!supabase) throw new Error('Supabase no está configurado.');
   const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
-  if (error) throw error;
+  if (error) throw authError(error);
 }
 
 export async function verifyLoginCode(email: string, token: string) {
   if (!supabase) throw new Error('Supabase no está configurado.');
   const { error } = await supabase.auth.verifyOtp({ email, token, type: 'email' });
-  if (error) throw error;
+  if (error) throw authError(error);
 }
 
 export async function signOut() {
