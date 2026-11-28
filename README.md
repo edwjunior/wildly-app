@@ -71,7 +71,7 @@ Crea una API key en [platform.claude.com](https://platform.claude.com). Sin ella
 ### 5. Vercel
 
 1. Importa el repositorio en Vercel (detecta Vite y la carpeta `api/` solo).
-2. **Settings → Environment Variables**: añade todas las de [`.env.example`](.env.example). Las `VITE_*` son públicas (van al navegador); el resto son secretas.
+2. **Settings → Environment Variables**: instala la integración de **Supabase** (crea `SUPABASE_*` y `NEXT_PUBLIC_SUPABASE_*`) y añade el resto de [`.env.example`](.env.example). Las `VITE_*` y `NEXT_PUBLIC_*` son públicas (van al navegador, ver `envPrefix` en `vite.config.ts`); el resto son secretas. Para desarrollo local, `npx vercel env pull .env.local` las descarga.
 3. Despliega. El cron de `vercel.json` llama a `/api/agent` cada día a las 07:00 UTC (08:00 en invierno y 09:00 en verano en España). En el plan Hobby, Vercel puede ejecutarlo en cualquier momento dentro de esa hora.
 4. Copia `.env.example` a `.env.local` con tus valores y ejecuta `pnpm run telegram:setup`.
 

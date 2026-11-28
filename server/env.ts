@@ -13,8 +13,8 @@ function required(name: string, ...fallbacks: string[]): string {
 }
 
 export const env = {
-  supabaseUrl: () => required('SUPABASE_URL', 'VITE_SUPABASE_URL'),
-  supabasePublishableKey: () => required('SUPABASE_PUBLISHABLE_KEY', 'VITE_SUPABASE_PUBLISHABLE_KEY'),
+  // Las crea la integración de Supabase en Vercel.
+  supabaseUrl: () => required('SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_URL'),
   supabaseSecretKey: () => required('SUPABASE_SECRET_KEY'),
   geminiApiKey: () => required('GEMINI_API_KEY'),
   geminiModel: () => process.env.GEMINI_MODEL || 'gemini-3.8-flash',

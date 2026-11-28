@@ -4,6 +4,10 @@ import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
+  // Variables que llegan al navegador: las VITE_* propias y las NEXT_PUBLIC_* que crea la
+  // integración de Supabase en Vercel (URL y clave publicable, públicas por diseño).
+  // Las demás (secretas) nunca se incluyen en el JavaScript de la app.
+  envPrefix: ['VITE_', 'NEXT_PUBLIC_'],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
