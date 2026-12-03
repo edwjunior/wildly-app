@@ -52,9 +52,71 @@ const ResultSchema = z.object({
   description: z.string().default(''),
 });
 
+/** Errores transitorios de Gemini: saturación (503), fallos internos o de red. */
+const TRANSIENT = new Set([500, 502, 503, 504]);
+const MAX_TOTAL_MS = 40_000;
+const RETRY_DELAY_MS = 1000;
+
+export function errorStatus(error: unknown): number | null {
+  const status = (error as { status?: unknown } | null)?.status;
+  return typeof status === 'number' ? status : null;
+}
+
+export interface FallbackOptions {
+  sleep?: (ms: number) => Promise<void>;
+  now?: () => number;
+  maxTotalMs?: number;
+}
+
+/**
+ * Prueba los modelos en orden:
+ * - saturado o fallo interno/de red (5xx, sin estado): reintenta una vez tras una breve espera
+ *   y, si sigue fallando, pasa al siguiente modelo;
+ * - sin cuota (429) o modelo inexistente (404): pasa directamente al siguiente;
+ * - cualquier otro error (p. ej. 400, audio no válido): se lanza sin reintentar.
+ * Nunca supera `maxTotalMs` en total, para no agotar el tiempo de la función.
+ */
+export async function withModelFallback<T>(
+  models: readonly string[],
+  call: (model: string) => Promise<T>,
+  {
+    sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
+    now = Date.now,
+    maxTotalMs = MAX_TOTAL_MS,
+  }: FallbackOptions = {},
+): Promise<{ result: T; model: string; attempts: number }> {
+  const deadline = now() + maxTotalMs;
+  let attempts = 0;
+  let lastError: unknown = new Error('No hay modelos de transcripción configurados.');
+
+  for (const model of models) {
+    for (let retry = 0; retry < 2; retry++) {
+      if (attempts > 0 && now() >= deadline) throw lastError;
+      attempts++;
+      try {
+        return { result: await call(model), model, attempts };
+      } catch (error) {
+        lastError = error;
+        const status = errorStatus(error);
+        log.warn('transcribe.attempt_failed', {
+          model,
+          attempt: attempts,
+          status,
+          reason: error instanceof Error ? error.message.slice(0, 300) : String(error),
+        });
+        if (status === 404 || status === 429) break;
+        if (status !== null && !TRANSIENT.has(status)) throw error;
+        if (retry === 0) await sleep(RETRY_DELAY_MS);
+      }
+    }
+  }
+  throw lastError;
+}
+
 export async function transcribeIdea(audio: Uint8Array, contentType: string): Promise<TranscribedIdea> {
   const mimeType = normalizeAudioMime(contentType);
-  const meta = { contentType: contentType.split(';')[0], bytes: audio.byteLength, model: env.geminiModel() };
+  const models = env.geminiModels();
+  const meta = { contentType: contentType.split(';')[0], bytes: audio.byteLength };
   if (!mimeType) {
     log.warn('transcribe.unsupported_format', meta);
     throw new HttpError(415, 'Formato de audio no compatible.');
@@ -63,46 +125,56 @@ export async function transcribeIdea(audio: Uint8Array, contentType: string): Pr
   if (audio.byteLength < 512) throw new HttpError(400, 'La grabación está vacía.');
 
   const ai = new GoogleGenAI({ apiKey: env.geminiApiKey() });
+  const data = Buffer.from(audio).toString('base64');
   const started = Date.now();
   let text: string | undefined;
   try {
-    const response = await ai.models.generateContent({
-      model: env.geminiModel(),
-      contents: [
-        {
-          role: 'user',
-          parts: [
-            { inlineData: { mimeType, data: Buffer.from(audio).toString('base64') } },
-            { text: PROMPT },
-          ],
-        },
-      ],
-      config: {
-        responseMimeType: 'application/json',
-        responseJsonSchema: {
-          type: 'object',
-          properties: {
-            transcript: { type: 'string' },
-            title: { type: 'string' },
-            description: { type: 'string' },
+    const {
+      result: response,
+      model,
+      attempts,
+    } = await withModelFallback(models, (model) =>
+      ai.models.generateContent({
+        model,
+        contents: [{ role: 'user', parts: [{ inlineData: { mimeType, data } }, { text: PROMPT }] }],
+        config: {
+          responseMimeType: 'application/json',
+          responseJsonSchema: {
+            type: 'object',
+            properties: {
+              transcript: { type: 'string' },
+              title: { type: 'string' },
+              description: { type: 'string' },
+            },
+            required: ['transcript', 'title', 'description'],
           },
-          required: ['transcript', 'title', 'description'],
         },
-      },
-    });
+      }),
+    );
     text = response.text;
     log.info('transcribe.gemini', {
       ...meta,
+      model,
+      attempts,
       durationMs: Date.now() - started,
       finishReason: response.candidates?.[0]?.finishReason ?? null,
       promptTokens: response.usageMetadata?.promptTokenCount ?? null,
       outputTokens: response.usageMetadata?.candidatesTokenCount ?? null,
     });
   } catch (error) {
-    log.error('transcribe.gemini_failed', { ...meta, durationMs: Date.now() - started, err: error });
+    const status = errorStatus(error);
+    log.error('transcribe.gemini_failed', {
+      ...meta,
+      models,
+      status,
+      durationMs: Date.now() - started,
+      err: error,
+    });
     throw new HttpError(
       502,
-      'El servicio de transcripción no está disponible ahora. Inténtalo en un momento.',
+      status === 429
+        ? 'Se ha agotado la cuota gratuita de transcripción por ahora. Inténtalo más tarde.'
+        : 'El servicio de transcripción está saturado ahora mismo. Vuelve a intentarlo en un momento.',
     );
   }
 
@@ -114,11 +186,7 @@ export async function transcribeIdea(audio: Uint8Array, contentType: string): Pr
     throw new HttpError(502, 'La transcripción llegó con un formato inesperado.');
   }
   const result = ResultSchema.parse(parsed);
-  log.info('transcribe.done', {
-    ...meta,
-    chars: result.transcript.length,
-    empty: !result.title.trim(),
-  });
+  log.info('transcribe.done', { ...meta, chars: result.transcript.length, empty: !result.title.trim() });
   return {
     transcript: result.transcript.trim(),
     title: result.title.trim().slice(0, 120),

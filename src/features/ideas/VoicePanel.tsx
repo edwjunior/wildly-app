@@ -14,7 +14,8 @@ type State =
   | { kind: 'recording' }
   | { kind: 'transcribing' }
   | { kind: 'review'; result: TranscribedIdea }
-  | { kind: 'error'; message: string };
+  /** `audio`: grabación ya hecha que se puede reenviar sin volver a grabar. */
+  | { kind: 'error'; message: string; audio?: Blob };
 
 interface VoicePanelProps {
   onSave: (title: string, description: string) => void;
@@ -68,13 +69,9 @@ function Recorder({ onSave, onClose, onRetry }: VoicePanelProps) {
     };
   }, []);
 
-  const stop = async () => {
-    const r = recording.current;
-    if (!r) return;
-    recording.current = null;
+  const transcribe = async (audio: Blob) => {
     setState({ kind: 'transcribing' });
     try {
-      const audio = await r.stop();
       const result = await transcribeAudio(audio);
       if (!result.title) {
         setState({ kind: 'error', message: 'No se ha entendido nada en la grabación. Prueba otra vez.' });
@@ -84,11 +81,21 @@ function Recorder({ onSave, onClose, onRetry }: VoicePanelProps) {
       setDescription(result.description);
       setState({ kind: 'review', result });
     } catch (error) {
+      // Se conserva la grabación para reintentar sin tener que volver a hablar.
       setState({
         kind: 'error',
         message: error instanceof Error ? error.message : 'No se pudo transcribir.',
+        audio,
       });
     }
+  };
+
+  const stop = async () => {
+    const r = recording.current;
+    if (!r) return;
+    recording.current = null;
+    setState({ kind: 'transcribing' });
+    await transcribe(await r.stop());
   };
 
   const stopRef = useRef(stop);
@@ -182,9 +189,18 @@ function Recorder({ onSave, onClose, onRetry }: VoicePanelProps) {
         <>
           <p role="alert">{state.message}</p>
           <div className={styles.actions}>
-            <Button variant="primary" onClick={onRetry}>
-              Intentar de nuevo
-            </Button>
+            {state.audio ? (
+              <>
+                <Button variant="primary" onClick={() => void transcribe(state.audio!)}>
+                  Reintentar transcripción
+                </Button>
+                <Button onClick={onRetry}>Volver a grabar</Button>
+              </>
+            ) : (
+              <Button variant="primary" onClick={onRetry}>
+                Intentar de nuevo
+              </Button>
+            )}
             <Button variant="ghost" onClick={onClose}>
               Cerrar
             </Button>
