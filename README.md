@@ -48,7 +48,7 @@ Requiere Node 22+ (ver `.nvmrc`). Sin hacer nada de esto, `pnpm install && pnpm 
 ### 1. Supabase
 
 1. Crea un proyecto en [supabase.com](https://supabase.com) (región Europa).
-2. **SQL Editor** → pega y ejecuta, en orden, los archivos de [`supabase/migrations/`](supabase/migrations/): `20261125000000_init.sql` y `20261128000000_server_logs.sql`.
+2. **SQL Editor** → pega y ejecuta, en orden, los archivos de [`supabase/migrations/`](supabase/migrations/): `20261125000000_init.sql`, `20261128000000_server_logs.sql` y `20261203000000_grants_and_profiles.sql`.
 3. **Authentication → Sign In / Providers → Email**: activado. Desactiva *Confirm email* si quieres entrar sólo con el código.
 4. **Authentication → Emails → Magic Link**: cambia la plantilla para que incluya el código, p. ej. `<p>Tu código para entrar en Wildly: <b>{{ .Token }}</b></p>`. (La app usa código en lugar de enlace porque los enlaces abren Safari y no la app instalada.)
 5. **Project Settings → API Keys**: copia la *publishable key* y crea una *secret key*.

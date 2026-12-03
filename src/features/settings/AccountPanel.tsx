@@ -15,7 +15,7 @@ const SYNC_LABELS: Record<SyncStatus, string> = {
 };
 
 export function AccountPanel() {
-  const { auth, user, sync } = useSessionStore();
+  const { auth, user, sync, syncError } = useSessionStore();
 
   if (auth === 'disabled') {
     return (
@@ -37,6 +37,7 @@ export function AccountPanel() {
         <p className="muted small" role="status">
           {SYNC_LABELS[sync]}
         </p>
+        {sync === 'error' && syncError && <p className="small">Detalle: {syncError}</p>}
         <div className={styles.actions}>
           <Button onClick={() => void signOut()}>Cerrar sesión</Button>
         </div>

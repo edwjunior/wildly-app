@@ -192,7 +192,7 @@ export function startSync(supabase: SupabaseClient, userId: string): () => void 
       // Sin conexión es normal que falle: sólo se informa de los fallos con red.
       if (navigator.onLine) reportError(error, 'sync.flush', { pendingIdeas: sent.ideas.length });
       else console.warn('[sync] Sin conexión; se reintentará', error);
-      setSyncStatus(navigator.onLine ? 'error' : 'offline');
+      setSyncStatus(navigator.onLine ? 'error' : 'offline', error);
       scheduleFlush(15_000);
       return false;
     } finally {
@@ -207,13 +207,18 @@ export function startSync(supabase: SupabaseClient, userId: string): () => void 
     setSyncStatus('syncing');
     try {
       const [profileRes, ideasRes, logRes] = await Promise.all([
-        supabase.from('profiles').select('settings').eq('id', userId).single(),
+        supabase.from('profiles').select('settings').eq('id', userId).maybeSingle(),
         supabase.from('ideas').select(IDEA_COLUMNS).eq('user_id', userId).is('deleted_at', null),
         supabase.from('log_entries').select(LOG_COLUMNS).eq('user_id', userId),
       ]);
       if (profileRes.error) throw profileRes.error;
       if (ideasRes.error) throw ideasRes.error;
       if (logRes.error) throw logRes.error;
+      if (!profileRes.data) {
+        throw new Error(
+          'Tu cuenta no tiene perfil en la base de datos. Ejecuta la migración 20261203000000_grants_and_profiles.sql en Supabase.',
+        );
+      }
 
       const remoteIdeas = ideasRes.data.map(rowToIdea).filter((i): i is Idea => !!i);
       const remoteLog = logRes.data.map(rowToLog).filter((e): e is LogEntry => !!e);
@@ -263,7 +268,7 @@ export function startSync(supabase: SupabaseClient, userId: string): () => void 
     } catch (error) {
       if (navigator.onLine) reportError(error, 'sync.pull');
       else console.warn('[sync] Sin conexión; se reintentará', error);
-      setSyncStatus(navigator.onLine ? 'error' : 'offline');
+      setSyncStatus(navigator.onLine ? 'error' : 'offline', error);
     }
   }
 
